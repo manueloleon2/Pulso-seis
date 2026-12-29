@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Pulso Seis</title>
-<meta name="claude:search" content="Pulso Seis, versión 2: juego de plataformas 2D con estilo pixelado (pixel art retro con paleta limitada y tramado). Juego de plataformas 2D jugable en el navegador con un científico como protagonista y 42 niveles: seis ciencias (biología, química, meteorología, computación, astronomía y física) con siete niveles cada una (seis jefes y un superjefe), experiencia, poderes y bonus. Reúnen seis subgéneros: plataformas de precisión, micro-niveles arcade, velocidad con impulso, roguelite de acción, run and gun y físicas con gravedad invertida. Se juega con teclado o con botones táctiles. Recuerda a Super Meat Boy, Dadish, Sonic, Dead Cells, Metal Slug y Dandara.">
+<title>Pulso Seis · versión 3</title>
+<meta name="claude:search" content="Pulso Seis, versión 3: juego de plataformas 2D con estilo pixelado (pixel art retro con paleta limitada y tramado). Juego de plataformas 2D jugable en el navegador con un científico como protagonista y 42 niveles: seis ciencias (biología, química, meteorología, computación, astronomía y física) con siete niveles cada una (seis jefes y un superjefe), experiencia, poderes y bonus. Reúnen seis subgéneros: plataformas de precisión, micro-niveles arcade, velocidad con impulso, roguelite de acción, run and gun y físicas con gravedad invertida. Se juega con teclado o con botones táctiles. Recuerda a Super Meat Boy, Dadish, Sonic, Dead Cells, Metal Slug y Dandara.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#171430">
@@ -295,6 +295,30 @@ html.tch #touch .grp.act button.use:active,html.tch #touch .grp.act button.use.o
   html.tch #joy,html.tch #touch button{pointer-events:auto}
 }
 @media (orientation:portrait){html.tch{--u:50px;--bw:62px}}
+
+/* menú de inicio compacto: móvil en horizontal o ventanas bajas */
+.mhome{display:grid;gap:18px}.mcol{display:grid;gap:18px;align-content:start}
+@media (orientation:landscape) and (max-height:560px){
+  .wrap{padding:6px 14px 10px;max-width:none}
+  .top{grid-template-columns:1fr auto;align-items:center;gap:4px 12px;margin-bottom:8px}
+  .title,body.px .title{font-size:clamp(1.4rem,7dvh,2.3rem);text-shadow:3px 3px 0 #000;gap:.12em}
+  body.px .title .ver{font-size:.34em}
+  .lead{display:none}
+  .profbar{gap:8px;justify-self:end;grid-column:2;grid-row:1}
+  .profbar .pinfo b{font-size:.95rem}.profbar .pinfo span{font-size:.72rem}
+  .profbar button,#prof button,body.px .profbar button{padding:4px 10px;font-size:.78rem;margin:2px}
+  .profbar img,.profbar canvas,.profbar .av{width:38px;height:38px}
+  .menu{max-width:none;margin:0}
+  .mhome{grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}
+  .mcol{gap:10px}
+  .mprog{gap:4px;font-size:.8rem}.mbar{height:10px}
+  .mroute{gap:4px;font-size:.72rem}.mroute span{padding:1px 7px}
+  .mbig{padding:10px 16px}.mbig small{font-size:.75rem}.mbig b{font-size:1.45rem}.mbig span{font-size:.88rem}
+  .mrow{grid-template-columns:1fr;gap:8px}
+  .mbtn{padding:9px 12px;font-size:.92rem}
+  .menu .tele{margin:0}
+  .mhead h2{font-size:1.4rem}
+}
 </style>
 </head>
 <body>
@@ -302,7 +326,7 @@ html.tch #touch .grp.act button.use:active,html.tch #touch .grp.act button.use.o
 <div id="hub" class="wrap">
   <header class="top">
     <div id="profbar" class="profbar"></div>
-    <h1 class="title">Pulso <span class="six" aria-hidden="true"></span> Seis <span class="ver">versión 2</span></h1>
+    <h1 class="title">Pulso <span class="six" aria-hidden="true"></span> Seis <span class="ver">versión 3</span></h1>
     <p class="lead">Una aventura de principio a fin: seis ciencias, un solo camino. Termina un nivel y pasas al siguiente.</p>
   </header>
   <section id="cards" class="menu" aria-label="Menú principal"></section>
@@ -4831,12 +4855,12 @@ function renderCards(){
   if(MV==='home'){
     const fin=pos>=C.length,m=cur&&modeOf(cur.m),started=pos>0;
     const tc=(fin?'#7c6cf0':m.color);
-    h='<div class="mprog" style="--c:'+tc+'"><div class="mbar"><i style="width:'+Math.round(100*pos/C.length)+'%"></i></div><span>Progreso: '+pos+' de '+C.length+' niveles</span></div>'+
+    h='<div class="mhome"><div class="mcol"><div class="mprog" style="--c:'+tc+'"><div class="mbar"><i style="width:'+Math.round(100*pos/C.length)+'%"></i></div><span>Progreso: '+pos+' de '+C.length+' niveles</span></div>'+
       '<div class="mroute">'+MODES.map(x=>{const mine=C.filter(e=>e.m===x.id),dn=mine.filter(campDone).length;
         return '<span style="--c:'+x.color+'" class="'+(!fin&&cur.m===x.id?'on':dn===mine.length?'ok':'')+'">'+x.name+'</span>'}).join('')+'</div>'+
       (fin?'<button class="mbig" style="--c:'+tc+'" data-a="again"><small>🏆 ¡Campaña completada!</small><b>▶ Jugar otra vez</b><span>Empieza desde el primer nivel</span></button>'
           :'<button class="mbig" style="--c:'+tc+'" data-a="cont"><small>'+m.name+' · '+m.tag+'</small><b>▶ '+(started?'Continuar':'Empezar la aventura')+'</b><span>Nivel '+(pos+1)+' · '+m.levels[cur.i].n+'</span></button>')+
-      '<div class="mrow"><button class="mbtn" data-a="lv">🗺 Elegir nivel</button><button class="mbtn" data-a="lab">🧪 Mi científico</button><button class="mbtn" data-a="ctrl">⌨ Controles</button></div><div class="mrow"><button class="mbtn" data-a="tele">📤 Enviar datos de prueba</button>'+(deferredInstall?'<button class="mbtn" data-a="inst">📲 Instalar la app</button>':'')+'</div><p class="tele" style="text-align:center">Versión '+(()=>{try{return APPVER}catch(e){return ''}})()+'</p>';
+      '</div><div class="mcol"><div class="mrow"><button class="mbtn" data-a="lv">🗺 Elegir nivel</button><button class="mbtn" data-a="lab">🧪 Mi científico</button><button class="mbtn" data-a="ctrl">⌨ Controles</button></div><div class="mrow"><button class="mbtn" data-a="tele">📤 Enviar datos de prueba</button>'+(deferredInstall?'<button class="mbtn" data-a="inst">📲 Instalar la app</button>':'')+'</div></div></div><p class="tele" style="text-align:center">Versión '+(()=>{try{return APPVER}catch(e){return ''}})()+'</p>';
   }else if(MV==='lv'){h=menuLevels()}
   else if(MV==='lab'){h='<div class="mhead"><button class="back" data-a="home">Volver</button><h2>Mi científico</h2></div>'}
   else if(MV==='ctrl'){
@@ -4855,7 +4879,7 @@ function renderCards(){
   renderLab();renderProfBar();
 }
 /* ---------- datos de prueba (telemetría local) y app instalable ---------- */
-const APPVER='2.4.0';
+const APPVER='3.0.0';
 const TL=(()=>{
   const KEY='pulso6_tele';let D=null,timer=0;
   const load=()=>{if(D)return D;try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){D=null}
