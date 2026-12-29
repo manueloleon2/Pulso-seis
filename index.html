@@ -77,8 +77,8 @@ kbd{font-family:inherit;font-weight:600;background:var(--card);border:1.5px soli
 #gtitle{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:1.25rem;text-align:center}
 #stage{position:relative;width:100%;max-width:1040px;border-radius:10px;overflow:hidden;border:3px solid var(--c,var(--line));background:#000;touch-action:none}
 #c{display:block;width:100%;height:auto;aspect-ratio:960/544}
-.panel{position:absolute;inset:0;background:rgba(10,8,24,.82);display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto;color:#f1eeff}
-.panel .box{width:min(560px,100%);display:grid;gap:12px;text-align:left}
+.panel{position:absolute;inset:0;background:rgba(10,8,24,.82);display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto;-webkit-overflow-scrolling:touch;color:#f1eeff}
+.panel .box{width:min(560px,100%);display:grid;gap:12px;text-align:left;margin:auto}
 .panel h3{font-size:clamp(1.6rem,4vw,2.4rem);font-weight:800}
 .panel p{margin:0;color:#c9c3f0}
 .panel .row{display:flex;gap:10px;flex-wrap:wrap}
@@ -283,7 +283,7 @@ html.tch #touch .grp.act .cp{font-size:.6rem;font-weight:700;letter-spacing:.01e
 html.tch #touch .grp.act button.use:active,html.tch #touch .grp.act button.use.on{background:color-mix(in srgb,var(--c,#7c6cf0) 55%,transparent);transform:scale(.93)}
 @media (orientation:landscape){
   html.tch{--u:clamp(38px,11.5dvh,54px);--bw:calc(var(--u)*1.45)}
-  html.tch,html.tch body{overflow:hidden;height:100%}
+  html.tch:has(#game:not(.hidden)),html.tch:has(#game:not(.hidden)) body{overflow:hidden;height:100%}
   html.tch #game{position:fixed;inset:0;min-height:0;height:100dvh;padding:0;gap:0;justify-content:center;background:#000;z-index:5}
   html.tch #stage,html.tch body.px #stage{width:calc(min(calc(100vw - 2*env(safe-area-inset-left,0px) - 24px),calc(100dvh*960/544))*.92);max-width:none;border-radius:0;margin:0;box-shadow:none;border-width:0}
   html.tch .bar{position:absolute;top:max(4px,env(safe-area-inset-top));left:0;right:0;max-width:none;width:auto;padding:0 max(8px,env(safe-area-inset-left)) 0 max(8px,env(safe-area-inset-right));z-index:7;pointer-events:none;gap:6px;justify-content:space-between}
@@ -319,6 +319,30 @@ html.tch #touch .grp.act button.use:active,html.tch #touch .grp.act button.use.o
   .mbtn{padding:9px 12px;font-size:.92rem}
   .menu .tele{margin:0}
   .mhead h2{font-size:1.4rem}
+}
+
+.mhead{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
+.ctl .row{position:sticky;bottom:0;background:inherit;padding:6px 0}
+.ctl kbd.tk{font-family:inherit;border-radius:99px;padding:1px 10px;font-size:.8rem;letter-spacing:.02em}
+@media (orientation:landscape) and (max-height:560px){
+  #hub.sub .title,#hub.sub .lead{display:none}
+  #hub.sub .top{margin-bottom:0;grid-template-columns:1fr}
+  #hub.sub .profbar{justify-self:end}
+  #prof.wrap{padding:8px 14px 24px}
+  #prof .sub{display:none}
+  #prof .pwrap{gap:10px}
+  #prof h2,body.px #prof h2{font-size:1.05rem}
+  .panel{padding:8px}
+  .panel .box{gap:8px;padding:12px}
+  body.px .panel .box{padding:12px}
+  .panel h3{font-size:1.1rem}
+  .panel p,.panel li,.panel td{font-size:.85rem}
+  .panel button{padding:8px 12px;font-size:.9rem}
+  .ctl td{padding:3px 5px;font-size:.82rem}
+  .ctl .goal{margin:0 0 4px}
+  .lab{margin-top:6px;padding:10px}.lab h3{font-size:1.1rem}.labnv b{font-size:1.3rem}
+  .menu .lvgrid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+  .ctrlgrid{grid-template-columns:repeat(2,1fr)}
 }
 </style>
 </head>
@@ -4826,11 +4850,22 @@ const CTRL={
     [['C'],'Cerca de un nodo: agarrar el gancho. ↑ ↓ acortan o alargan la cuerda'],[['Shift'],'Impulso']]}
 };
 const kbd=a=>a.map(x=>'<kbd>'+x+'</kbd>').join('');
-const ctrlRows=id=>'<table>'+CTRL[id].k.map(r=>'<tr><td>'+kbd(r[0])+'</td><td>'+r[1]+'</td></tr>').join('')+'</table>';
+const kbt=a=>a.map(x=>'<kbd class="tk">'+x+'</kbd>').join('');
+const P='🕹 Palanca';
+const CTRLT={
+  precision:[[[P],'Mover (o ◀ ▶ si eliges botones)'],[['SALTAR'],'Saltar. Mantenlo pulsado para saltar más alto'],[['IMPULSO'],'Impulso rápido: inclina la palanca hacia donde quieres ir y pulsa'],[['TREPAR'],'Mantenlo junto a una pared para agarrarte y trepar (gasta resistencia)']],
+  micro:[[[P],'Mover'],[['SALTAR'],'Saltar. Cae encima de un enemigo para derrotarlo'],[['HABILIDAD'],'Habilidad heredada (impulso o turbo)']],
+  speed:[[[P],'Acelerar y frenar: tienes inercia'],[['SALTAR'],'Saltar'],[['DISPARAR'],'Disparar'],[['IMPULSO'],'Impulso de velocidad']],
+  rogue:[[[P],'Mover'],[['SALTAR'],'Saltar'],[['ATACAR'],'Atacar. Mantenlo pulsado para cargar el arco'],[['ESQUIVAR'],'Esquivar'],[['ESPECIAL'],'Ataque especial'],[['POCIÓN'],'Usar una poción']],
+  rungun:[[[P],'Mover. Arriba y abajo para apuntar'],[['SALTAR'],'Saltar'],[['DISPARAR'],'Disparar: mantenlo pulsado'],[['RODAR'],'Rodar para esquivar'],[['BOMBA'],'Bomba o cañón del Slug']],
+  physics:[[[P],'Mover. Con el gancho, arriba y abajo acortan o alargan la cuerda'],[['SALTAR'],'Saltar (no hay salto en los niveles «Una sola regla»)'],[['GRAVEDAD'],'Invertir la gravedad, estando sobre una superficie'],[['GIRAR ◀','GIRAR ▶'],'Girar el mundo en los niveles de perspectiva'],[['GANCHO'],'Cerca de un nodo, agárrate'],[['IMPULSO'],'Impulso']]
+};
+const ctrlRows=id=>TCH?'<table>'+CTRLT[id].map(r=>'<tr><td>'+kbt(r[0])+'</td><td>'+r[1]+'</td></tr>').join('')+'</table>'
+  :'<table>'+CTRL[id].k.map(r=>'<tr><td>'+kbd(r[0])+'</td><td>'+r[1]+'</td></tr>').join('')+'</table>';
 function showCtrls(id,cb){
   const m=modeOf(id);save.ctrlSeen=save.ctrlSeen||{};
   panel('<div class="box ctl" style="--c:'+m.color+'"><h3>'+m.name+' · Controles</h3><p class="goal">'+CTRL[id].goal+'</p>'+ctrlRows(id)+
-    '<p class="foot">En cualquier momento: <kbd>Esc</kbd> pausa · <kbd>M</kbd> sonido. En móvil usa los botones de la pantalla.</p>'+
+    (TCH?'<p class="foot">☰ vuelve al menú · ↻ reinicia · el botón de arriba cambia entre palanca y botones ◀ ▶.</p>':'<p class="foot">En cualquier momento: <kbd>Esc</kbd> pausa · <kbd>M</kbd> sonido.</p>')+
     '<div class="row"><button data-a="ok">¡Entendido!</button></div></div>',
     {ok:()=>{save.ctrlSeen[id]=true;persist();cb()}});
   const b=$('panel').querySelector('[data-a=ok]');if(b)b.focus();
@@ -4876,6 +4911,7 @@ function renderCards(){
       MODES.map(x=>'<div class="ctrlcard ctl" style="--c:'+x.color+'"><h3>'+x.name+'</h3><p class="goal">'+CTRL[x.id].goal+'</p>'+ctrlRows(x.id)+'</div>').join('')+'</div>';
   }
   el.innerHTML=h;
+  const hb=$('hub');if(hb)hb.classList.toggle('sub',MV!=='home');
   const go=(a,f)=>{const b=el.querySelector('[data-a='+a+']');if(b)b.addEventListener('click',f)};
   const view=v=>()=>{MV=v;renderCards();window.scrollTo(0,0)};
   go('home',view('home'));go('lv',view('lv'));go('lab',view('lab'));go('ctrl',view('ctrl'));
@@ -4887,7 +4923,7 @@ function renderCards(){
   renderLab();renderProfBar();
 }
 /* ---------- datos de prueba (telemetría local) y app instalable ---------- */
-const APPVER='3.1.0';
+const APPVER='3.2.0';
 const TL=(()=>{
   const KEY='pulso6_tele';let D=null,timer=0;
   const load=()=>{if(D)return D;try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){D=null}
