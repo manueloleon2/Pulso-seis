@@ -275,19 +275,20 @@ html.tch .dpad .vv{display:grid;gap:6px}
 html.tch #touch .dpad .vb{width:calc(var(--u,50px)*.9);height:calc(var(--u,50px)*.68);font-size:.9rem;border-radius:12px}
 html.tch #touch .grp.act{position:relative;display:block;flex:none;width:calc(var(--bw,52px)*3.9);height:calc(var(--bw,52px)*3.5)}
 html.tch #touch .grp.act button{position:absolute;right:calc(var(--bw,52px)*var(--sx,0));bottom:calc(var(--bw,52px)*var(--sy,0));width:var(--bw,52px);height:var(--bw,52px);padding:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1}
-html.tch #touch .grp.act button.use{display:flex;background:color-mix(in srgb,var(--c,#7c6cf0) 50%,rgba(14,12,34,.55));border:3px solid var(--c,#7c6cf0);color:#fff;opacity:.95;border-radius:50%}
+html.tch #touch .grp.act button.use{display:flex;background:color-mix(in srgb,var(--c,#7c6cf0) 12%,transparent);border:3px solid color-mix(in srgb,var(--c,#7c6cf0) 85%,transparent);color:#fff;opacity:1;border-radius:50%;box-shadow:none;text-shadow:0 1px 3px #000,0 0 6px #000}
 html.tch #touch .grp.act button.use.big{width:calc(var(--bw,52px)*1.2);height:calc(var(--bw,52px)*1.2);--sx:0;--sy:0}
-html.tch #touch .grp.act button.use.big{background:var(--c,#7c6cf0);border-color:#fff}
-html.tch #touch .grp.act .ic{font-size:1.5rem}
+html.tch #touch .grp.act button.use.big{background:color-mix(in srgb,var(--c,#7c6cf0) 20%,transparent);border-color:rgba(255,255,255,.85)}
+html.tch #touch .grp.act .ic{font-size:1.5rem;filter:drop-shadow(0 1px 2px #000)}
 html.tch #touch .grp.act .cp{font-size:.6rem;font-weight:700;letter-spacing:.01em;text-transform:uppercase;opacity:.95;margin-top:2px}
-html.tch #touch .grp.act button.use:active,html.tch #touch .grp.act button.use.on{filter:brightness(1.3);transform:scale(.93)}
+html.tch #touch .grp.act button.use:active,html.tch #touch .grp.act button.use.on{background:color-mix(in srgb,var(--c,#7c6cf0) 55%,transparent);transform:scale(.93)}
 @media (orientation:landscape){
   html.tch{--u:clamp(38px,11.5dvh,54px);--bw:calc(var(--u)*1.45)}
   html.tch,html.tch body{overflow:hidden;height:100%}
   html.tch #game{position:fixed;inset:0;min-height:0;height:100dvh;padding:0;gap:0;justify-content:center;background:#000;z-index:5}
-  html.tch #stage,html.tch body.px #stage{width:min(calc(100vw - 2*env(safe-area-inset-left,0px) - 24px),calc(100dvh*960/544));max-width:none;border-radius:0;margin:0;box-shadow:none;border-width:0}
+  html.tch #stage,html.tch body.px #stage{width:calc(min(calc(100vw - 2*env(safe-area-inset-left,0px) - 24px),calc(100dvh*960/544))*.92);max-width:none;border-radius:0;margin:0;box-shadow:none;border-width:0}
   html.tch .bar{position:absolute;top:max(4px,env(safe-area-inset-top));left:0;right:0;max-width:none;width:auto;padding:0 max(8px,env(safe-area-inset-left)) 0 max(8px,env(safe-area-inset-right));z-index:7;pointer-events:none;gap:6px;justify-content:space-between}
   html.tch .bar button,html.tch body.px .bar button{pointer-events:auto;min-width:38px;height:38px;padding:0 8px;font-size:1.1rem;opacity:.7;margin:0}
+  html.tch .bar #ctlt{font-size:.72rem;font-weight:700;white-space:nowrap;opacity:.85}
   html.tch #gtitle{display:none}
   html.tch .bar #ctlt{margin-left:auto}
   html.tch #touch{position:absolute;left:0;right:0;bottom:max(8px,env(safe-area-inset-bottom));top:auto;max-width:none;width:auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));z-index:7;pointer-events:none;flex-wrap:nowrap;align-items:flex-end}
@@ -480,17 +481,24 @@ document.querySelectorAll('#touch button').forEach(b=>{
   b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off);
 });
 /* táctil: clase en <html> y elección palanca / botones */
+let CTLJOY=true;
+function ctlLabel(){return CTLJOY?'🕹 Palanca':'◀ ▶ Botones'}
+function setCtl(v){
+  CTLJOY=!!v;try{localStorage.setItem('pulso6_ctl2',CTLJOY?'joy':'btn')}catch(e){}
+  document.documentElement.classList.toggle('cj',CTLJOY);
+  const b=document.getElementById('ctlt');if(b){b.textContent=ctlLabel();b.title='Movimiento: '+ctlLabel()+' (toca para cambiar)'}
+  ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].forEach(k=>keys.delete(k));
+  try{if(state.view==='hub')renderCards()}catch(e){}
+}
 (function touchInit(){
   const R=document.documentElement;if(!TCH)return;R.classList.add('tch');
-  let joy=true;try{joy=localStorage.getItem('pulso6_ctl')!=='btn'}catch(e){}
-  const apply=()=>R.classList.toggle('cj',joy);apply();
+  try{CTLJOY=localStorage.getItem('pulso6_ctl2')!=='btn'}catch(e){}
+  setCtl(CTLJOY);
   const b=document.getElementById('ctlt');
-  const lab=()=>{if(b){b.textContent=joy?'🕹':'◀▶';b.title=joy?'Palanca (toca para usar botones)':'Botones (toca para usar palanca)';b.setAttribute('aria-label',b.title)}};lab();
+  if(b)b.addEventListener('click',e=>{e.currentTarget.blur();setCtl(!CTLJOY)});
   const bk=document.getElementById('back'),rs=document.getElementById('restart');
   if(bk){bk.textContent='☰';bk.title='Menú principal';bk.setAttribute('aria-label','Volver al menú')}
   if(rs){rs.textContent='↻';rs.title='Reiniciar';rs.setAttribute('aria-label','Reiniciar')}
-  if(b)b.addEventListener('click',e=>{e.currentTarget.blur();joy=!joy;try{localStorage.setItem('pulso6_ctl',joy?'joy':'btn')}catch(_){}apply();lab();
-    ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].forEach(k=>keys.delete(k))});
 })();
 /* joystick virtual: traduce la inclinación a las flechas del teclado */
 (function joystick(){
@@ -4386,8 +4394,8 @@ const TLAB={
   physics:{ShiftLeft:['≫','Impulso'],KeyX:['⇅','Gravedad'],KeyC:['🪝','Gancho'],KeyH:['⟲','Girar ◀'],KeyE:['⟳','Girar ▶'],Space:['⤒','Saltar']}
 };
 /* botones de acción en abanico diagonal alrededor del salto (abajo a la derecha) */
-const TSLOT=[[1.45,180],[1.45,135],[1.45,90],[2.7,158],[2.7,112]];
-const TORD={precision:['ShiftLeft','KeyC'],micro:['ShiftLeft'],speed:['KeyX','ShiftLeft'],rogue:['KeyX','ShiftLeft','KeyE','KeyH'],rungun:['KeyX','ShiftLeft','KeyE'],physics:['KeyX','ShiftLeft','KeyC','KeyH','KeyE']};
+const TSLOT=[[1.45,180],[1.45,90],[1.45,135],[2.7,158],[2.7,112]];
+const TORD={precision:['KeyC','ShiftLeft'],micro:['ShiftLeft'],speed:['KeyX','ShiftLeft'],rogue:['KeyX','ShiftLeft','KeyE','KeyH'],rungun:['KeyX','ShiftLeft','KeyE'],physics:['KeyX','ShiftLeft','KeyC','KeyH','KeyE']};
 function updTouch(){
   try{const id=G&&G.mode&&G.mode.id,m=TLAB[id];if(!m)return;
     document.querySelectorAll('#touch .act button').forEach(b=>{const l=m[b.dataset.k];
@@ -4607,8 +4615,8 @@ function openAssist(){
 function togglePause(){
   if(G.state==='play'){
     G.state='paused';
-    panel('<div class="box"><h3>Pausa</h3>'+(G.mode.id==='rogue'&&G.items&&G.items.length?'<p>Equipo: '+G.items.map(i=>i.n).join(' · ')+'</p>':'')+'<div class="row"><button data-a="res">Continuar</button><button class="alt" data-a="rs">Reintentar sección</button><button class="alt" data-a="full">Reiniciar nivel completo</button>'+(G.mode.id==='precision'?'<div class="row"><button class="alt" data-a="asist">Modo asistido</button></div>':'')+'<div class="row"><button class="alt" data-a="ctl">Ver los controles</button><button class="alt" data-a="fb">Dar opinión del nivel</button></div><div class="row"><button class="alt" data-a="sty">Estilo visual: '+(PX.on?'pixelado':'limpio')+' (N)</button></div><div class="row"><button class="alt" data-a="msg">Duración de mensajes: '+MSGN[save.msg||0]+'</button></div>'+(G.mode.id==='physics'?'<div class="row"><button class="alt" data-a="inv">Controles invertidos con gravedad invertida: '+(save.phInv!==false?'Sí':'No')+'</button></div>':'')+'</div>',
-      {fb:()=>showFeedback(()=>{G.state='play';togglePause()}),ctl:()=>showCtrls(G.mode.id,()=>{G.state='play';togglePause()}),msg:()=>{save.msg=((save.msg||0)+1)%3;persist();G.state='play';togglePause()},sty:()=>{togglePx();G.state='play';togglePause()},asist:()=>openAssist(),inv:()=>{save.phInv=!(save.phInv!==false);persist();G.state='play';togglePause()},res:()=>togglePause(),rs:()=>restartStage(),full:()=>{hidePanel();enterLevel()},menu:()=>toSelect()});
+    panel('<div class="box"><h3>Pausa</h3>'+(G.mode.id==='rogue'&&G.items&&G.items.length?'<p>Equipo: '+G.items.map(i=>i.n).join(' · ')+'</p>':'')+'<div class="row"><button data-a="res">Continuar</button><button class="alt" data-a="rs">Reintentar sección</button><button class="alt" data-a="full">Reiniciar nivel completo</button>'+(G.mode.id==='precision'?'<div class="row"><button class="alt" data-a="asist">Modo asistido</button></div>':'')+''+(TCH?'<div class="row"><button class="alt" data-a="ctlm">Movimiento: '+ctlLabel()+' (cambiar)</button></div>':'')+'<div class="row"><button class="alt" data-a="ctl">Ver los controles</button><button class="alt" data-a="fb">Dar opinión del nivel</button></div><div class="row"><button class="alt" data-a="sty">Estilo visual: '+(PX.on?'pixelado':'limpio')+' (N)</button></div><div class="row"><button class="alt" data-a="msg">Duración de mensajes: '+MSGN[save.msg||0]+'</button></div>'+(G.mode.id==='physics'?'<div class="row"><button class="alt" data-a="inv">Controles invertidos con gravedad invertida: '+(save.phInv!==false?'Sí':'No')+'</button></div>':'')+'</div>',
+      {ctlm:()=>{setCtl(!CTLJOY);G.state='play';togglePause()},fb:()=>showFeedback(()=>{G.state='play';togglePause()}),ctl:()=>showCtrls(G.mode.id,()=>{G.state='play';togglePause()}),msg:()=>{save.msg=((save.msg||0)+1)%3;persist();G.state='play';togglePause()},sty:()=>{togglePx();G.state='play';togglePause()},asist:()=>openAssist(),inv:()=>{save.phInv=!(save.phInv!==false);persist();G.state='play';togglePause()},res:()=>togglePause(),rs:()=>restartStage(),full:()=>{hidePanel();enterLevel()},menu:()=>toSelect()});
   }else if(G.state==='paused'){G.state='play';hidePanel()}
 }
 function toHub(){
@@ -4860,7 +4868,7 @@ function renderCards(){
         return '<span style="--c:'+x.color+'" class="'+(!fin&&cur.m===x.id?'on':dn===mine.length?'ok':'')+'">'+x.name+'</span>'}).join('')+'</div>'+
       (fin?'<button class="mbig" style="--c:'+tc+'" data-a="again"><small>🏆 ¡Campaña completada!</small><b>▶ Jugar otra vez</b><span>Empieza desde el primer nivel</span></button>'
           :'<button class="mbig" style="--c:'+tc+'" data-a="cont"><small>'+m.name+' · '+m.tag+'</small><b>▶ '+(started?'Continuar':'Empezar la aventura')+'</b><span>Nivel '+(pos+1)+' · '+m.levels[cur.i].n+'</span></button>')+
-      '</div><div class="mcol"><div class="mrow"><button class="mbtn" data-a="lv">🗺 Elegir nivel</button><button class="mbtn" data-a="lab">🧪 Mi científico</button><button class="mbtn" data-a="ctrl">⌨ Controles</button></div><div class="mrow"><button class="mbtn" data-a="tele">📤 Enviar datos de prueba</button>'+(deferredInstall?'<button class="mbtn" data-a="inst">📲 Instalar la app</button>':'')+'</div></div></div><p class="tele" style="text-align:center">Versión '+(()=>{try{return APPVER}catch(e){return ''}})()+'</p>';
+      '</div><div class="mcol"><div class="mrow"><button class="mbtn" data-a="lv">🗺 Elegir nivel</button><button class="mbtn" data-a="lab">🧪 Mi científico</button><button class="mbtn" data-a="ctrl">⌨ Controles</button></div><div class="mrow"><button class="mbtn" data-a="tele">📤 Enviar datos de prueba</button>'+(TCH?'<button class="mbtn" data-a="ctlm">'+ctlLabel()+' · cambiar</button>':'')+''+(deferredInstall?'<button class="mbtn" data-a="inst">📲 Instalar la app</button>':'')+'</div></div></div><p class="tele" style="text-align:center">Versión '+(()=>{try{return APPVER}catch(e){return ''}})()+'</p>';
   }else if(MV==='lv'){h=menuLevels()}
   else if(MV==='lab'){h='<div class="mhead"><button class="back" data-a="home">Volver</button><h2>Mi científico</h2></div>'}
   else if(MV==='ctrl'){
@@ -4873,13 +4881,13 @@ function renderCards(){
   go('home',view('home'));go('lv',view('lv'));go('lab',view('lab'));go('ctrl',view('ctrl'));
   go('cont',()=>startMode(cur.m,cur.i));
   go('again',()=>startMode(C[0].m,C[0].i));
-  go('mkopen',()=>mkHub());go('tele',showTele);go('inst',()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null}});
+  go('mkopen',()=>mkHub());go('tele',showTele);go('ctlm',()=>setCtl(!CTLJOY));go('inst',()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null}});
   go('all',()=>{save.campAll=!save.campAll;persist();renderCards()});
   el.querySelectorAll('.lv').forEach(b=>b.addEventListener('click',()=>startMode(b.dataset.m,+b.dataset.i)));
   renderLab();renderProfBar();
 }
 /* ---------- datos de prueba (telemetría local) y app instalable ---------- */
-const APPVER='3.0.0';
+const APPVER='3.1.0';
 const TL=(()=>{
   const KEY='pulso6_tele';let D=null,timer=0;
   const load=()=>{if(D)return D;try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){D=null}
