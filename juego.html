@@ -240,6 +240,7 @@ body.px #prof .chs.fav button{box-shadow:0 -3px 0 0 #000,0 3px 0 0 #000,-3px 0 0
 .mrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .mbtn{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:16px;font-weight:700;font-size:1.05rem}
 .mbtn:hover{border-color:var(--ink)}
+.mpair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .mhead{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .mhead h2{font-size:clamp(1.6rem,5vw,2.4rem);font-weight:800}
 .mhead .back,.mextra .back{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 14px;font-weight:600}
@@ -388,15 +389,35 @@ html.tch #touch .grp.act button.use:active,html.tch #touch .grp.act button.use.o
 'use strict';
 const TS=32,VW=960,VH=544;
 const $=id=>document.getElementById(id);
+/* ---------- ahorro de batería ---------- */
+const ECO=(()=>{
+  let on=false,pref=null;
+  try{pref=localStorage.getItem('pulso6_eco')}catch(e){}
+  if(pref==='1')on=true;
+  else if(pref===null){try{const n=navigator,lowCpu=(n.hardwareConcurrency||8)<=4,lowMem=(n.deviceMemory||4)<=2;if((lowCpu||lowMem)&&('ontouchstart' in window))on=true}catch(e){}}
+  return{get on(){return on},get auto(){return pref===null},
+    set(v,silent){on=!!v;try{localStorage.setItem('pulso6_eco',on?'1':'0')}catch(e){}pref=on?'1':'0';try{pxSize()}catch(e){}if(!silent)try{ecoToast(on?'Ahorro de batería activado: 30 fps y menos efectos':'Modo normal')}catch(e){}},
+    cap:()=>on?30:60};
+})();
+const PERF={n:0,t0:0,sum:0,cnt:0,min:999,low:0,
+  reset(){this.sum=0;this.cnt=0;this.min=999;this.low=0},
+  avg(){return this.cnt?Math.round(this.sum/this.cnt):0}};
+function ecoToast(t){
+  let e=document.getElementById('toast');
+  if(!e){e=document.createElement('div');e.id='toast';e.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:80;background:#2d2958;color:#fff;border:2px solid #6a5fc0;border-radius:10px;padding:9px 14px;font-weight:600;font-size:.9rem;max-width:90vw;text-align:center;pointer-events:none';document.body.appendChild(e)}
+  e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>{e.style.display='none'},4500);
+}
+const ecoLabel=()=>'⚡ Ahorro: '+(ECO.on?'sí':'no');
+
 const cv=$('c'),ctx=cv.getContext('2d',{willReadFrequently:true});
 const PX={on:true,k:2,lv:6};
 const DPR=Math.min(2,window.devicePixelRatio||1);
 const tcv=$('tcv'),tctx=tcv.getContext('2d');
-function pxSize(){const tf=DPR;tcv.width=Math.round(VW*tf);tcv.height=Math.round(VH*tf);const f=PX.on?1/PX.k:DPR;cv.width=Math.round(VW*f);cv.height=Math.round(VH*f);try{cv.classList.toggle('px',PX.on)}catch(e){}}
+function pxSize(){const tf=DPR;tcv.width=Math.round(VW*tf);tcv.height=Math.round(VH*tf);const f=PX.on?1/PX.k:(ECO.on?1:DPR);cv.width=Math.round(VW*f);cv.height=Math.round(VH*f);try{cv.classList.toggle('px',PX.on)}catch(e){}}
 pxSize();
 const PXBAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 function pxFinish(){
-  if(!PX.on)return;
+  if(!PX.on||ECO.on)return;
   try{
     const W=cv.width,H=cv.height,im=ctx.getImageData(0,0,W,H),d=im.data,st=255/(PX.lv-1),am=st*.5;
     for(let y=0,i=0;y<H;y++){const by=(y&3)<<2;for(let x=0;x<W;x++,i+=4){
@@ -574,7 +595,7 @@ const MUS=(()=>{
     get info(){return tr?{k:cur,bpm:tr.bpm,root:tr.root,prog:tr.prog.join(''),lead:tr.lead}:null}
   };
 })();
-const musLabel=()=>'🎵 Música: '+(MUS.on?'sí':'no')+' · '+(MUS.on?'apagar':'encender');
+const musLabel=()=>'🎵 Música: '+(MUS.on?'sí':'no');
 const musTrack=()=>{
   try{
     if(state.view==='game'&&G&&G.mode){const l=G.mode.levels&&G.mode.levels[G.st];return G.mode.id+':'+(G.st||0)+':'+((l&&l.boss)?1:0)}
@@ -1689,6 +1710,7 @@ function hazardHit(b){
 const ov=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 
 function burst(x,y,col,n=10,sp=3,life=30){
+  if(ECO.on)n=Math.ceil(n/2);
   for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,s=rnd(.3,1)*sp;G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-1,life:life*rnd(.5,1),max:life,col,sz:rnd(2,5)})}
 }
 
@@ -4381,7 +4403,7 @@ function drawTraps(){
 }
 function draw(){
   if(!G||!LV)return;
-  const _ps=PX.on?1/PX.k:DPR;ctx.setTransform(_ps,0,0,_ps,0,0);if(PX.on&&tctx){tctx.setTransform(1,0,0,1,0,0);tctx.clearRect(0,0,tcv.width,tcv.height)}
+  const _ps=PX.on?1/PX.k:(ECO.on?1:DPR);ctx.setTransform(_ps,0,0,_ps,0,0);if(PX.on&&tctx){tctx.setTransform(1,0,0,1,0,0);tctx.clearRect(0,0,tcv.width,tcv.height)}
   drawBg();
   ctx.save();
   if(G.rot){const kk=Math.max(.04,Math.abs(Math.cos(Math.PI*G.rot.t/G.rot.max)));ctx.translate(VW/2,0);ctx.scale(kk,1);ctx.translate(-VW/2,0)}
@@ -4772,8 +4794,8 @@ function openAssist(){
 function togglePause(){
   if(G.state==='play'){
     G.state='paused';
-    panel('<div class="box"><h3>Pausa</h3>'+(G.mode.id==='rogue'&&G.items&&G.items.length?'<p>Equipo: '+G.items.map(i=>i.n).join(' · ')+'</p>':'')+'<div class="row"><button data-a="res">Continuar</button><button class="alt" data-a="rs">Reintentar sección</button><button class="alt" data-a="full">Reiniciar nivel completo</button>'+(G.mode.id==='precision'?'<div class="row"><button class="alt" data-a="asist">Modo asistido</button></div>':'')+''+(TCH?'<div class="row"><button class="alt" data-a="ctlm">Movimiento: '+ctlLabel()+' (cambiar)</button></div>':'')+'<div class="row"><button class="alt" data-a="mus">'+musLabel()+'</button><button class="alt" data-a="ctl">Ver los controles</button><button class="alt" data-a="fb">Dar opinión del nivel</button></div><div class="row"><button class="alt" data-a="sty">Estilo visual: '+(PX.on?'pixelado':'limpio')+' (N)</button></div><div class="row"><button class="alt" data-a="msg">Duración de mensajes: '+MSGN[save.msg||0]+'</button></div>'+(G.mode.id==='physics'?'<div class="row"><button class="alt" data-a="inv">Controles invertidos con gravedad invertida: '+(save.phInv!==false?'Sí':'No')+'</button></div>':'')+'</div>',
-      {mus:()=>{MUS.toggle();G.state='play';togglePause()},ctlm:()=>{setCtl(!CTLJOY);G.state='play';togglePause()},fb:()=>showFeedback(()=>{G.state='play';togglePause()}),ctl:()=>showCtrls(G.mode.id,()=>{G.state='play';togglePause()}),msg:()=>{save.msg=((save.msg||0)+1)%3;persist();G.state='play';togglePause()},sty:()=>{togglePx();G.state='play';togglePause()},asist:()=>openAssist(),inv:()=>{save.phInv=!(save.phInv!==false);persist();G.state='play';togglePause()},res:()=>togglePause(),rs:()=>restartStage(),full:()=>{hidePanel();enterLevel()},menu:()=>toSelect()});
+    panel('<div class="box"><h3>Pausa</h3>'+(G.mode.id==='rogue'&&G.items&&G.items.length?'<p>Equipo: '+G.items.map(i=>i.n).join(' · ')+'</p>':'')+'<div class="row"><button data-a="res">Continuar</button><button class="alt" data-a="rs">Reintentar sección</button><button class="alt" data-a="full">Reiniciar nivel completo</button>'+(G.mode.id==='precision'?'<div class="row"><button class="alt" data-a="asist">Modo asistido</button></div>':'')+''+(TCH?'<div class="row"><button class="alt" data-a="ctlm">Movimiento: '+ctlLabel()+' (cambiar)</button></div>':'')+'<div class="row"><button class="alt" data-a="mus">'+musLabel()+'</button><button class="alt" data-a="eco">'+ecoLabel()+'</button><button class="alt" data-a="ctl">Ver los controles</button><button class="alt" data-a="fb">Dar opinión del nivel</button></div><div class="row"><button class="alt" data-a="sty">Estilo visual: '+(PX.on?'pixelado':'limpio')+' (N)</button></div><div class="row"><button class="alt" data-a="msg">Duración de mensajes: '+MSGN[save.msg||0]+'</button></div>'+(G.mode.id==='physics'?'<div class="row"><button class="alt" data-a="inv">Controles invertidos con gravedad invertida: '+(save.phInv!==false?'Sí':'No')+'</button></div>':'')+'</div>',
+      {mus:()=>{MUS.toggle();G.state='play';togglePause()},eco:()=>{ECO.set(!ECO.on,true);G.state='play';togglePause()},ctlm:()=>{setCtl(!CTLJOY);G.state='play';togglePause()},fb:()=>showFeedback(()=>{G.state='play';togglePause()}),ctl:()=>showCtrls(G.mode.id,()=>{G.state='play';togglePause()}),msg:()=>{save.msg=((save.msg||0)+1)%3;persist();G.state='play';togglePause()},sty:()=>{togglePx();G.state='play';togglePause()},asist:()=>openAssist(),inv:()=>{save.phInv=!(save.phInv!==false);persist();G.state='play';togglePause()},res:()=>togglePause(),rs:()=>restartStage(),full:()=>{hidePanel();enterLevel()},menu:()=>toSelect()});
   }else if(G.state==='paused'){G.state='play';hidePanel()}
 }
 function toHub(){
@@ -5036,7 +5058,7 @@ function renderCards(){
         return '<span style="--c:'+x.color+'" class="'+(!fin&&cur.m===x.id?'on':dn===mine.length?'ok':'')+'">'+x.name+'</span>'}).join('')+'</div>'+
       (fin?'<button class="mbig" style="--c:'+tc+'" data-a="again"><small>🏆 ¡Campaña completada!</small><b>▶ Jugar otra vez</b><span>Empieza desde el primer nivel</span></button>'
           :'<button class="mbig" style="--c:'+tc+'" data-a="cont"><small>'+m.name+' · '+m.tag+'</small><b>▶ '+(started?'Continuar':'Empezar la aventura')+'</b><span>Nivel '+(pos+1)+' · '+m.levels[cur.i].n+'</span></button>')+
-      '</div><div class="mcol"><div class="mrow"><button class="mbtn" data-a="lv">🗺 Elegir nivel</button><button class="mbtn" data-a="lab">🧪 Mi científico</button><button class="mbtn" data-a="ctrl">⌨ Controles</button></div><div class="mrow"><button class="mbtn" data-a="tele">📤 Enviar datos de prueba</button>'+(TCH?'<button class="mbtn" data-a="ctlm">'+ctlLabel()+' · cambiar</button>':'')+'<button class="mbtn" data-a="mus">'+musLabel()+'</button><button class="mbtn" data-a="chk"'+(UPD.busy?' disabled':'')+'>🔄 Buscar actualización</button>'+(UPD.msg?'<p class="tele" style="margin:0;text-align:center">'+UPD.msg+'</p>':'')+''+(deferredInstall?'<button class="mbtn" data-a="inst">📲 Instalar la app</button>':'')+'</div></div></div><p class="tele" style="text-align:center">Versión '+(()=>{try{return APPVER}catch(e){return ''}})()+'</p>';
+      '</div><div class="mcol"><div class="mrow"><button class="mbtn" data-a="lv">🗺 Elegir nivel</button><button class="mbtn" data-a="lab">🧪 Mi científico</button><button class="mbtn" data-a="ctrl">⌨ Controles</button></div><div class="mrow"><button class="mbtn" data-a="tele">📤 Enviar datos de prueba</button>'+(TCH?'<button class="mbtn" data-a="ctlm">'+ctlLabel()+' · cambiar</button>':'')+'<div class="mpair"><button class="mbtn" data-a="mus">'+musLabel()+'</button><button class="mbtn" data-a="eco">'+ecoLabel()+'</button></div><button class="mbtn" data-a="chk"'+(UPD.busy?' disabled':'')+'>🔄 Buscar actualización</button>'+(UPD.msg?'<p class="tele" style="margin:0;text-align:center">'+UPD.msg+'</p>':'')+''+(deferredInstall?'<button class="mbtn" data-a="inst">📲 Instalar la app</button>':'')+'</div></div></div><p class="tele" style="text-align:center">Versión '+(()=>{try{return APPVER}catch(e){return ''}})()+'</p>';
   }else if(MV==='lv'){h=menuLevels()}
   else if(MV==='lab'){h='<div class="mhead"><button class="back" data-a="home">Volver</button><h2>Mi científico</h2></div>'}
   else if(MV==='ctrl'){
@@ -5050,13 +5072,13 @@ function renderCards(){
   go('home',view('home'));go('lv',view('lv'));go('lab',view('lab'));go('ctrl',view('ctrl'));
   go('cont',()=>startMode(cur.m,cur.i));
   go('again',()=>startMode(C[0].m,C[0].i));
-  go('mkopen',()=>mkHub());go('tele',showTele);go('ctlm',()=>setCtl(!CTLJOY));go('chk',()=>checkUpdate(true));go('mus',()=>{MUS.toggle();renderCards()});go('upd',applyUpdate);go('inst',()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null}});
+  go('mkopen',()=>mkHub());go('tele',showTele);go('ctlm',()=>setCtl(!CTLJOY));go('chk',()=>checkUpdate(true));go('mus',()=>{MUS.toggle();renderCards()});go('eco',()=>{ECO.set(!ECO.on);renderCards()});go('upd',applyUpdate);go('inst',()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null}});
   go('all',()=>{save.campAll=!save.campAll;persist();renderCards()});
   el.querySelectorAll('.lv').forEach(b=>b.addEventListener('click',()=>startMode(b.dataset.m,+b.dataset.i)));
   renderLab();renderProfBar();
 }
 /* ---------- datos de prueba (telemetría local) y app instalable ---------- */
-const APPVER='3.5.0';
+const APPVER='3.6.0';
 const TL=(()=>{
   const KEY='pulso6_tele';let D=null,timer=0;
   const load=()=>{if(D)return D;try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){D=null}
@@ -5065,7 +5087,7 @@ const TL=(()=>{
   const ev=(o)=>{const d=load();o.ts=Date.now();d.ev.push(o);if(d.ev.length>4000)d.ev.splice(0,d.ev.length-4000);if(!timer)timer=setTimeout(flush,1500)};
   const sess=Date.now().toString(36);
   const T={cur:null,sess,
-    info(){const n=navigator,s=screen;return{ver:APPVER,ua:n.userAgent,w:innerWidth,h:innerHeight,dpr:devicePixelRatio||1,touch:('ontouchstart' in window)||n.maxTouchPoints>0,
+    info(){const n=navigator,s=screen;return{eco:ECO.on?1:0,cpu:n.hardwareConcurrency||0,mem:n.deviceMemory||0,ver:APPVER,ua:n.userAgent,w:innerWidth,h:innerHeight,dpr:devicePixelRatio||1,touch:('ontouchstart' in window)||n.maxTouchPoints>0,
       standalone:!!(matchMedia&&matchMedia('(display-mode: standalone)').matches||n.standalone),lang:n.language,online:n.onLine}},
     ev(type,o){ev(Object.assign({e:type,s:sess},o||{}))},
     key(){return G&&G.mode?{m:G.mode.id,i:G.st}:{}},
@@ -5073,12 +5095,12 @@ const TL=(()=>{
     start(){
       if(!G||!G.mode||G.maker)return;
       if(T.cur&&!T.cur.done)T.end('retry');
-      T.cur={m:G.mode.id,i:G.st,t0:Date.now(),done:false};
+      T.cur={m:G.mode.id,i:G.st,t0:Date.now(),done:false};PERF.reset();
       ev({e:'start',s:sess,m:G.mode.id,i:G.st});
     },
     end(r,extra){
       const c=T.cur;if(!c||c.done)return;c.done=true;
-      ev(Object.assign({e:'end',s:sess,m:c.m,i:c.i,r,dur:Math.round((Date.now()-c.t0)/1000)},extra||{}));
+      ev(Object.assign({e:'end',s:sess,m:c.m,i:c.i,r,dur:Math.round((Date.now()-c.t0)/1000),fps:PERF.avg(),fmin:PERF.cnt?PERF.min:0,eco:ECO.on?1:0},extra||{}));PERF.reset();
     },
     death(o){
       if(!G||!G.mode||G.maker)return;const p=G.p||{};
@@ -5193,15 +5215,32 @@ $('restart').addEventListener('click',e=>{e.currentTarget.blur();restartStage()}
 
 /* ---------- bucle ---------- */
 let last=0,acc=0;
+let lastDraw=0;
 function frame(ts){
   requestAnimationFrame(frame);
-  if(!G||state.view!=='game'){last=ts;return}
+  if(!G||state.view!=='game'){last=ts;PERF.t0=0;return}
+  if(document.hidden){last=ts;return}
   const dt=Math.min(100,ts-last);last=ts;acc+=dt*((G.mode.id==='precision'&&save.assist&&save.assist.speed)||1);
   while(acc>=16.667){
     if(G.state==='play')update();else if(G.state==='replay')stepReplay();
     pressed.clear();acc-=16.667;
   }
+  /* limitar los dibujos: 60 (o 30 en ahorro); en pausa solo unos pocos */
+  const every=G.state==='paused'?250:1000/ECO.cap()-2;
+  if(ts-lastDraw<every)return;
+  lastDraw=ts;
   draw();
+  /* medidor de fluidez: dibujos por segundo mientras se juega */
+  if(G.state==='play'){
+    if(!PERF.t0)PERF.t0=ts,PERF.n=0;PERF.n++;
+    if(ts-PERF.t0>=1000){
+      const fps=Math.round(PERF.n*1000/(ts-PERF.t0));PERF.t0=ts;PERF.n=0;
+      PERF.sum+=fps;PERF.cnt++;PERF.min=Math.min(PERF.min,fps);
+      const goal=ECO.cap();
+      PERF.low=fps<goal*.68?PERF.low+1:0;
+      if(!ECO.on&&ECO.auto&&PERF.low>=6){ECO.set(true);try{ecoToast('Tu celular iba justo: activé el ahorro de batería. Puedes cambiarlo en el menú.')}catch(e){}PERF.low=0}
+    }
+  }else PERF.t0=0;
 }
 (function physEduInit(){
   const o=EDU.phys.l,N=(t,x,q)=>({t,x,q});
