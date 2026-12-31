@@ -344,6 +344,7 @@ html.tch #touch .grp.act button.use:active,html.tch #touch .grp.act button.use.o
   .menu .lvgrid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
   .ctrlgrid{grid-template-columns:repeat(2,1fr)}
 }
+.mupd{background:#e0b11c;color:#1a1530}.mupd b{font-size:1.5rem}
 </style>
 </head>
 <body>
@@ -524,6 +525,31 @@ function setCtl(v){
   if(bk){bk.textContent='☰';bk.title='Menú principal';bk.setAttribute('aria-label','Volver al menú')}
   if(rs){rs.textContent='↻';rs.title='Reiniciar';rs.setAttribute('aria-label','Reiniciar')}
 })();
+/* ---------- actualizaciones de la app ---------- */
+const UPD={busy:false,new:false,remote:'',msg:'',last:0};
+const verCmp=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
+const updRefresh=()=>{try{if(state.view==='hub'&&MV==='home')renderCards()}catch(e){}};
+async function checkUpdate(manual){
+  if(UPD.busy)return;
+  if(!/^https?:/.test(location.protocol)){if(manual){UPD.msg='La actualización solo funciona en la app publicada en internet.';updRefresh()}return}
+  UPD.busy=true;if(manual){UPD.msg='Buscando actualización…';updRefresh()}
+  try{
+    const r=await fetch('index.html?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('http');
+    const t=await r.text(),m=t.match(/const APPVER='([0-9.]+)'/);if(!m)throw new Error('ver');
+    UPD.remote=m[1];UPD.new=verCmp(m[1],APPVER)>0;UPD.last=Date.now();
+    UPD.msg=UPD.new?'':(manual?'Ya tienes la última versión ('+APPVER+').':'');
+  }catch(e){UPD.msg=manual?(navigator.onLine?'No se pudo comprobar. Inténtalo de nuevo.':'Sin conexión a internet.'):''}
+  UPD.busy=false;updRefresh();
+}
+async function applyUpdate(){
+  UPD.msg='Actualizando…';updRefresh();
+  try{persist();TL.flush()}catch(e){}
+  try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}catch(e){}
+  try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}
+  location.replace(location.pathname+'?u='+Date.now());
+}
+setTimeout(()=>checkUpdate(false),3000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-UPD.last>10*60*1000)checkUpdate(false)});
 /* joystick virtual: traduce la inclinación a las flechas del teclado */
 (function joystick(){
   const j=document.getElementById('joy');if(!j)return;const knob=j.querySelector('i');
@@ -4898,12 +4924,12 @@ function renderCards(){
   if(MV==='home'){
     const fin=pos>=C.length,m=cur&&modeOf(cur.m),started=pos>0;
     const tc=(fin?'#7c6cf0':m.color);
-    h='<div class="mhome"><div class="mcol"><div class="mprog" style="--c:'+tc+'"><div class="mbar"><i style="width:'+Math.round(100*pos/C.length)+'%"></i></div><span>Progreso: '+pos+' de '+C.length+' niveles</span></div>'+
+    h='<div class="mhome"><div class="mcol">'+(UPD.new?'<button class="mbig mupd" style="--c:#e0b11c" data-a="upd"><small>Nueva versión disponible · '+UPD.remote+'</small><b>🔄 Actualizar ahora</b><span>Tu progreso se conserva</span></button>':'')+'<div class="mprog" style="--c:'+tc+'"><div class="mbar"><i style="width:'+Math.round(100*pos/C.length)+'%"></i></div><span>Progreso: '+pos+' de '+C.length+' niveles</span></div>'+
       '<div class="mroute">'+MODES.map(x=>{const mine=C.filter(e=>e.m===x.id),dn=mine.filter(campDone).length;
         return '<span style="--c:'+x.color+'" class="'+(!fin&&cur.m===x.id?'on':dn===mine.length?'ok':'')+'">'+x.name+'</span>'}).join('')+'</div>'+
       (fin?'<button class="mbig" style="--c:'+tc+'" data-a="again"><small>🏆 ¡Campaña completada!</small><b>▶ Jugar otra vez</b><span>Empieza desde el primer nivel</span></button>'
           :'<button class="mbig" style="--c:'+tc+'" data-a="cont"><small>'+m.name+' · '+m.tag+'</small><b>▶ '+(started?'Continuar':'Empezar la aventura')+'</b><span>Nivel '+(pos+1)+' · '+m.levels[cur.i].n+'</span></button>')+
-      '</div><div class="mcol"><div class="mrow"><button class="mbtn" data-a="lv">🗺 Elegir nivel</button><button class="mbtn" data-a="lab">🧪 Mi científico</button><button class="mbtn" data-a="ctrl">⌨ Controles</button></div><div class="mrow"><button class="mbtn" data-a="tele">📤 Enviar datos de prueba</button>'+(TCH?'<button class="mbtn" data-a="ctlm">'+ctlLabel()+' · cambiar</button>':'')+''+(deferredInstall?'<button class="mbtn" data-a="inst">📲 Instalar la app</button>':'')+'</div></div></div><p class="tele" style="text-align:center">Versión '+(()=>{try{return APPVER}catch(e){return ''}})()+'</p>';
+      '</div><div class="mcol"><div class="mrow"><button class="mbtn" data-a="lv">🗺 Elegir nivel</button><button class="mbtn" data-a="lab">🧪 Mi científico</button><button class="mbtn" data-a="ctrl">⌨ Controles</button></div><div class="mrow"><button class="mbtn" data-a="tele">📤 Enviar datos de prueba</button>'+(TCH?'<button class="mbtn" data-a="ctlm">'+ctlLabel()+' · cambiar</button>':'')+'<button class="mbtn" data-a="chk"'+(UPD.busy?' disabled':'')+'>🔄 Buscar actualización</button>'+(UPD.msg?'<p class="tele" style="margin:0;text-align:center">'+UPD.msg+'</p>':'')+''+(deferredInstall?'<button class="mbtn" data-a="inst">📲 Instalar la app</button>':'')+'</div></div></div><p class="tele" style="text-align:center">Versión '+(()=>{try{return APPVER}catch(e){return ''}})()+'</p>';
   }else if(MV==='lv'){h=menuLevels()}
   else if(MV==='lab'){h='<div class="mhead"><button class="back" data-a="home">Volver</button><h2>Mi científico</h2></div>'}
   else if(MV==='ctrl'){
@@ -4917,13 +4943,13 @@ function renderCards(){
   go('home',view('home'));go('lv',view('lv'));go('lab',view('lab'));go('ctrl',view('ctrl'));
   go('cont',()=>startMode(cur.m,cur.i));
   go('again',()=>startMode(C[0].m,C[0].i));
-  go('mkopen',()=>mkHub());go('tele',showTele);go('ctlm',()=>setCtl(!CTLJOY));go('inst',()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null}});
+  go('mkopen',()=>mkHub());go('tele',showTele);go('ctlm',()=>setCtl(!CTLJOY));go('chk',()=>checkUpdate(true));go('upd',applyUpdate);go('inst',()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null}});
   go('all',()=>{save.campAll=!save.campAll;persist();renderCards()});
   el.querySelectorAll('.lv').forEach(b=>b.addEventListener('click',()=>startMode(b.dataset.m,+b.dataset.i)));
   renderLab();renderProfBar();
 }
 /* ---------- datos de prueba (telemetría local) y app instalable ---------- */
-const APPVER='3.2.0';
+const APPVER='3.3.0';
 const TL=(()=>{
   const KEY='pulso6_tele';let D=null,timer=0;
   const load=()=>{if(D)return D;try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){D=null}
