@@ -483,62 +483,83 @@ function sfx(f,d=.08,type='square',v=.05,slide=0){
 /* ---------- música (sintetizada, sin archivos) ---------- */
 const MUS=(()=>{
   let on=true,vol=.5;
-  try{const s=JSON.parse(localStorage.getItem('pulso6_mus')||'{}');if(s.on===false)on=false;if(typeof s.vol==='number')vol=s.vol}catch(e){}
+  try{const s0=JSON.parse(localStorage.getItem('pulso6_mus')||'{}');if(s0.on===false)on=false;if(typeof s0.vol==='number')vol=s0.vol}catch(e){}
+  const GAIN=.5;
   const N=(n)=>440*Math.pow(2,(n-69)/12);
   const H=(a,b)=>{let x=(a*374761393+b*668265263)>>>0;x=(x^(x>>>13))*1274126177>>>0;return((x^(x>>>16))>>>0)/4294967295};
-  /* root: nota MIDI base · sc: escala (semitonos) · prog: raíz de cada compás (grados de la escala) · bpm */
+  /* un carácter distinto por módulo: escala, ritmo, timbre, percusión */
   const T={
-    menu:{root:60,sc:[0,2,4,7,9],prog:[0,3,4,2],bpm:84,lead:'triangle',dens:.55,seed:1},
-    precision:{root:60,sc:[0,2,4,7,9],prog:[0,4,3,4],bpm:100,lead:'square',dens:.6,seed:2},
-    micro:{root:62,sc:[0,3,5,7,10],prog:[0,3,2,4],bpm:106,lead:'square',dens:.6,seed:3},
-    speed:{root:64,sc:[0,3,5,7,10],prog:[0,2,3,4],bpm:128,lead:'square',dens:.75,seed:4},
-    rogue:{root:57,sc:[0,2,3,7,8],prog:[0,2,4,1],bpm:112,lead:'square',dens:.7,seed:5},
-    rungun:{root:55,sc:[0,2,3,5,7,9,10],prog:[0,3,6,4],bpm:124,lead:'square',dens:.7,seed:6},
-    physics:{root:65,sc:[0,2,4,6,7,9,11],prog:[0,4,1,5],bpm:92,lead:'triangle',dens:.5,seed:7}
+    menu:{root:60,sc:[0,2,4,7,9],bpm:84,lead:'triangle',dens:.5,seed:1,arp:[0,2,4,2],perc:0},
+    precision:{root:60,sc:[0,2,4,7,9],bpm:100,lead:'square',dens:.6,seed:2,arp:[0,2,4,2],perc:0},
+    micro:{root:62,sc:[0,3,5,7,10],bpm:88,lead:'triangle',dens:.5,seed:3,arp:[0,4,2,4],perc:0},
+    speed:{root:64,sc:[0,3,5,7,10],bpm:132,lead:'sawtooth',dens:.75,seed:4,arp:[0,2,0,4],perc:2},
+    rogue:{root:57,sc:[0,2,3,7,8],bpm:112,lead:'square',dens:.7,seed:5,arp:[0,1,2,3],perc:1},
+    rungun:{root:55,sc:[0,2,3,5,7,9,10],bpm:126,lead:'sawtooth',dens:.75,seed:6,arp:[0,2,4,2],perc:2},
+    physics:{root:65,sc:[0,2,4,6,7,9,11],bpm:92,lead:'sine',dens:.45,seed:7,arp:[0,4,2,6],perc:0}
   };
-  let cur=null,tr=null,step=0,nextT=0,timer=null,mg=null,quiet=false;
+  const PROGS=[[0,3,4,2],[0,4,3,4],[0,2,4,1],[0,5,3,4],[0,3,1,4],[2,0,3,4]];
+  const TRANS=[0,2,-2,5,3,-5,7],BPMV=[0,6,-6,10,-4,4];
+  /* cada nivel recibe su propia variante: progresión, tono, tempo y notas distintas */
+  function variant(b,idx,boss){
+    const v=Object.assign({},b);
+    v.prog=PROGS[(idx+b.seed)%PROGS.length];
+    v.root=b.root+TRANS[(idx+b.seed)%TRANS.length];
+    v.bpm=b.bpm+BPMV[idx%BPMV.length]+(boss?16:0);
+    v.seed=b.seed*97+idx*13+(boss?500:0);
+    v.dens=Math.min(.9,b.dens+((idx%3)-1)*.07+(boss?.15:0));
+    if(boss&&v.perc<1)v.perc=1;
+    return v;
+  }
+  let cur=null,tr=null,step=0,nextT=0,timer=null,mg=null,quiet=false,nb=null;
   const ctx=()=>{try{if(typeof AC==='undefined')return null;if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();return AC}catch(e){return null}};
+  const lvl=()=>vol*GAIN*(quiet?.35:1);
   function note(t,f,d,type,v){
     const c=AC,o=c.createOscillator(),g=c.createGain();
     o.type=type;o.frequency.value=f;
     g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);
     o.connect(g);g.connect(mg);o.start(t);o.stop(t+d+.02);
   }
+  function kick(t){const c=AC,o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(40,t+.12);
+    g.gain.setValueAtTime(.16,t);g.gain.exponentialRampToValueAtTime(.0001,t+.14);o.connect(g);g.connect(mg);o.start(t);o.stop(t+.16)}
+  function hat(t){const c=AC;if(!nb){nb=c.createBuffer(1,c.sampleRate*.05,c.sampleRate);const d=nb.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=Math.random()*2-1}
+    const s=c.createBufferSource(),g=c.createGain(),f=c.createBiquadFilter();s.buffer=nb;f.type='highpass';f.frequency.value=7000;
+    g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.0001,t+.04);s.connect(f);f.connect(g);g.connect(mg);s.start(t)}
   function play(s,t,sd){
-    const bar=Math.floor(s/16)%4,st=s%16,r=s%1===0?tr.root:tr.root;
+    const bar=Math.floor(s/16)%4,st=s%16;
     const deg=tr.prog[bar],sc=tr.sc,L=sc.length;
     const pitch=(d,oct)=>tr.root+sc[((d%L)+L)%L]+12*(Math.floor(d/L)+oct);
-    /* bajo */
     if(st%4===0)note(t,N(pitch(deg,-2)),sd*3.2,'triangle',.11);
     else if(st%4===2&&H(tr.seed,s)<.45)note(t,N(pitch(deg+2,-2)),sd*1.5,'triangle',.07);
-    /* arpegio suave */
-    if(st%2===0){const a=[0,2,4,2][(st/2)%4];note(t,N(pitch(deg+a,0)),sd*1.4,'triangle',.035)}
-    /* melodía */
+    if(st%2===0){const a=tr.arp[(st/2)%4];note(t,N(pitch(deg+a,0)),sd*1.4,'triangle',.035)}
     if(st%2===0||H(tr.seed+9,s)<.25){
       if(H(tr.seed+3,s)<tr.dens){
         const k=Math.floor(H(tr.seed+5,s)*L*1.6)-1;
-        note(t,N(pitch(deg+k,1)),sd*(H(tr.seed+7,s)<.3?3:1.7),tr.lead,.045);
+        note(t,N(pitch(deg+k,1)),sd*(H(tr.seed+7,s)<.3?3:1.7),tr.lead,tr.lead==='sawtooth'?.028:.045);
       }
     }
+    if(tr.perc>=1&&st%4===0)kick(t);
+    if(tr.perc>=2&&st%2===1)hat(t);
   }
   function tick(){
     const c=AC;if(!c||!tr)return;
     const sd=60/tr.bpm/4;
     while(nextT<c.currentTime+.35){play(step,nextT,sd);nextT+=sd;step++}
   }
-  function set(name){
-    if(name===cur)return;cur=name;
+  function set(key){
+    if(key===cur)return;cur=key;
     clearInterval(timer);timer=null;
-    if(!name||!T[name])return;
-    if(!on)return;start()
+    if(!key||!on)return;
+    start()
   }
   function start(){
     const c=ctx();if(!c||!cur||!on)return;
+    const [m,ix,bs]=cur.split(':'),b=T[m];if(!b)return;
+    tr=variant(b,+ix||0,bs==='1');
     try{if(c.state==='suspended')c.resume()}catch(e){}
     if(!mg){mg=c.createGain();mg.connect(c.destination)}
     mg.gain.cancelScheduledValues(c.currentTime);
-    mg.gain.setTargetAtTime(vol*(quiet?.35:1)*.9,c.currentTime,.05);
-    tr=T[cur];step=0;nextT=c.currentTime+.08;
+    mg.gain.setTargetAtTime(lvl(),c.currentTime,.05);
+    step=0;nextT=c.currentTime+.08;
     clearInterval(timer);timer=setInterval(tick,90);tick();
   }
   function save(){try{localStorage.setItem('pulso6_mus',JSON.stringify({on,vol}))}catch(e){}}
@@ -546,16 +567,17 @@ const MUS=(()=>{
     set,
     get on(){return on},get vol(){return vol},
     toggle(){on=!on;save();if(on){const n=cur;cur=null;set(n)}else{clearInterval(timer);timer=null;if(mg&&AC)mg.gain.setTargetAtTime(0,AC.currentTime,.05)}return on},
-    setVol(v){vol=v;save();if(mg&&AC)mg.gain.setTargetAtTime(vol*(quiet?.35:1)*.9,AC.currentTime,.05)},
-    quiet(q){quiet=q;if(mg&&AC)mg.gain.setTargetAtTime(vol*(q?.35:1)*.9,AC.currentTime,.1)},
+    setVol(v){vol=v;save();if(mg&&AC)mg.gain.setTargetAtTime(lvl(),AC.currentTime,.05)},
+    quiet(q){if(q===quiet)return;quiet=q;if(mg&&AC)mg.gain.setTargetAtTime(lvl(),AC.currentTime,.1)},
     kick(){if(!on)return;if(cur&&!timer){const n=cur;cur=null;set(n)}else if(AC&&AC.state==='suspended'&&!document.hidden){try{AC.resume()}catch(e){}}},
-    pause(h){if(!AC)return;try{h?AC.suspend():(on&&AC.resume())}catch(e){}}
+    pause(h){if(!AC)return;try{h?AC.suspend():(on&&AC.resume())}catch(e){}},
+    get info(){return tr?{k:cur,bpm:tr.bpm,root:tr.root,prog:tr.prog.join(''),lead:tr.lead}:null}
   };
 })();
 const musLabel=()=>'🎵 Música: '+(MUS.on?'sí':'no')+' · '+(MUS.on?'apagar':'encender');
 const musTrack=()=>{
   try{
-    if(state.view==='game'&&G&&G.mode)return G.mode.id;
+    if(state.view==='game'&&G&&G.mode){const l=G.mode.levels&&G.mode.levels[G.st];return G.mode.id+':'+(G.st||0)+':'+((l&&l.boss)?1:0)}
     return 'menu';
   }catch(e){return 'menu'}
 };
@@ -5034,7 +5056,7 @@ function renderCards(){
   renderLab();renderProfBar();
 }
 /* ---------- datos de prueba (telemetría local) y app instalable ---------- */
-const APPVER='3.4.0';
+const APPVER='3.5.0';
 const TL=(()=>{
   const KEY='pulso6_tele';let D=null,timer=0;
   const load=()=>{if(D)return D;try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){D=null}
@@ -5093,24 +5115,63 @@ const TL=(()=>{
   addEventListener('pagehide',()=>TL.flush());
 })();
 function teleShare(){
-  const snap=TL.snapshot(),txt=JSON.stringify(snap),nm='pulso-datos-'+(snap.profile||'jugador').replace(/[^a-zA-Z0-9]+/g,'-')+'-'+new Date().toISOString().slice(0,10)+'.json';
-  return{snap,txt,nm};
+  const snap=TL.snapshot(),json=JSON.stringify(snap);
+  const who=(snap.profile||'jugador').replace(/[^a-zA-Z0-9]+/g,'-'),day=new Date().toISOString().slice(0,10);
+  const st={};
+  snap.ev.forEach(e=>{if(e.m===undefined||e.i===undefined)return;const k=e.m+':'+e.i,o=st[k]||(st[k]={a:0,w:0,q:0,r:0,d:0,best:0});
+    if(e.e==='start')o.a++;else if(e.e==='death')o.d++;
+    else if(e.e==='end'){if(e.r==='win'){o.w++;if(!o.best||e.dur<o.best)o.best=e.dur}else if(e.r==='quit')o.q++;else o.r++}});
+  const rows=Object.keys(st).sort((a,b)=>((snap.lv[a]||{}).o||0)-((snap.lv[b]||{}).o||0)).map(k=>{const o=st[k],l=snap.lv[k]||{};
+    return (l.mod||'')+' · '+(l.n||k)+': '+o.a+' intentos, '+o.w+' superado, '+o.d+' muertes, '+o.q+' abandonos'+(o.best?', mejor '+o.best+' s':'')});
+  const fb=snap.ev.filter(e=>e.e==='fb').map(e=>e.m+':'+e.i+' '+e.k);
+  const sum='PULSO SEIS · datos de prueba\nJugador: '+(snap.profile||'-')+' · Versión '+snap.ver+' · Aparato '+snap.dev+'\nEventos: '+snap.ev.length+'\n\nPOR NIVEL\n'+(rows.join('\n')||'(sin niveles jugados)')+(fb.length?'\n\nOPINIONES\n'+fb.join('\n'):'');
+  return{snap,json,sum,txt:json,nm:'pulso-datos-'+who+'-'+day,full:sum+'\n\n----- DATOS COMPLETOS (para informe.html) -----\n'+json};
 }
+const DEST={get(){try{return JSON.parse(localStorage.getItem('pulso6_dest')||'{}')}catch(e){return{}}},set(o){try{localStorage.setItem('pulso6_dest',JSON.stringify(o))}catch(e){}}};
+/* el panel de datos se abre sobre el menú (el panel del juego está dentro de la pantalla de juego, oculta en el menú) */
+function tpanel(html,handlers){
+  let el=document.getElementById('tp');
+  if(!el){el=document.createElement('div');el.id='tp';el.className='panel';el.style.cssText='position:fixed;inset:0;z-index:60;--c:#3d7be0;background:rgba(10,8,24,.92)';document.body.appendChild(el)}
+  el.innerHTML=html;el.classList.remove('hidden');el.scrollTop=0;
+  el.querySelectorAll('[data-a]').forEach(b=>b.addEventListener('click',()=>{b.blur();const h=handlers[b.dataset.a];if(h)h(b)}));
+}
+function thide(){const el=document.getElementById('tp');if(el){el.classList.add('hidden');el.innerHTML=''}}
 function showTele(){
-  const n=TL.count();
-  const msg=t=>{const e=$('panel').querySelector('.tmsg');if(e)e.textContent=t};
-  panel('<div class="box"><h3>Datos de prueba</h3><p class="tele">Para mejorar los niveles se guarda <b>cómo juegas</b>: qué nivel, cuánto tardas, dónde mueres y si abandonas. No se guarda nada personal ni sale del teléfono hasta que tú lo envíes.</p>'+
-    '<p class="tele">Eventos guardados: <b>'+n+'</b> · Versión '+APPVER+'</p>'+
-    '<div class="row"><button data-a="share"'+(n?'':' disabled')+'>📤 Enviar mis datos</button><button class="alt" data-a="dl"'+(n?'':' disabled')+'>Descargar archivo</button><button class="alt" data-a="copy"'+(n?'':' disabled')+'>Copiar</button></div>'+
-    '<p class="tele tmsg"></p><div class="row"><button class="alt" data-a="clr"'+(n?'':' disabled')+'>Borrar datos</button><button class="alt" data-a="close">Cerrar</button></div></div>',
-    {close:()=>hidePanel(),
-     share:async()=>{const d=teleShare();try{const f=new File([d.txt],d.nm,{type:'application/json'});
-        if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Datos de Pulso Seis'});msg('¡Gracias! Datos enviados.');return}
-        if(navigator.share){await navigator.share({title:'Datos de Pulso Seis',text:d.txt});msg('¡Gracias! Datos enviados.');return}
-      }catch(e){if(e&&e.name==='AbortError')return}
-      try{const u=URL.createObjectURL(new Blob([d.txt],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=d.nm;document.body.appendChild(a);a.click();a.remove();msg('Se descargó el archivo: envíalo por WhatsApp o correo.')}catch(e){msg('No se pudo compartir: usa «Copiar».')}},
-     dl:()=>{const d=teleShare();const u=URL.createObjectURL(new Blob([d.txt],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=d.nm;document.body.appendChild(a);a.click();a.remove();msg('Archivo descargado: envíalo por WhatsApp o correo.')},
-     copy:async()=>{const d=teleShare();try{await navigator.clipboard.writeText(d.txt);msg('Copiado. Pégalo en un mensaje.')}catch(e){msg('No se pudo copiar; usa «Descargar archivo».')}},
+  const n=TL.count(),dd=DEST.get();
+  const msg=t=>{const e=$('tp').querySelector('.tmsg');if(e)e.textContent=t};
+  const rd=()=>{const g=k=>{const e=$('tp').querySelector('[data-f='+k+']');return e?e.value.trim():''};const o={mail:g('mail'),wa:g('wa').replace(/[^0-9]/g,'')};DEST.set(o);return o};
+  const dis=n?'':' disabled';
+  const inp='style="width:100%;box-sizing:border-box;padding:.55rem;margin:.2rem 0;border-radius:6px;border:2px solid #4a3f7a;background:#150f2a;color:#fff;font:inherit"';
+  const copyTxt=async t=>{try{await navigator.clipboard.writeText(t);return true}catch(e){
+    try{const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.focus();ta.select();const ok=document.execCommand('copy');ta.remove();return ok}catch(_){return false}}};
+  const saveFile=(d)=>{const u=URL.createObjectURL(new Blob([d.full],{type:'text/plain'})),a=document.createElement('a');a.href=u;a.download=d.nm+'.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)};
+  tpanel('<div class="box"><h3>Enviar datos de prueba</h3><p class="tele">Se guarda <b>cómo juegas</b> (nivel, tiempo, dónde mueres, abandonos). No sale nada del teléfono hasta que tú lo envíes. Eventos guardados: <b>'+n+'</b> · v'+APPVER+'</p>'+
+    '<div style="text-align:left"><label class="tele">Correo de quien recibe los datos</label><input data-f="mail" type="email" inputmode="email" placeholder="correo@ejemplo.com" value="'+(dd.mail||'')+'" '+inp+'>'+
+    '<label class="tele">WhatsApp de quien recibe (con código de país, ej. 573001234567)</label><input data-f="wa" type="tel" inputmode="tel" placeholder="573001234567" value="'+(dd.wa||'')+'" '+inp+'></div>'+
+    '<div class="row"><button data-a="wa"'+dis+'>💬 Enviar por WhatsApp</button><button data-a="mail"'+dis+'>✉ Enviar por correo</button></div>'+
+    '<div class="row"><button class="alt" data-a="share"'+dis+'>📤 Compartir…</button><button class="alt" data-a="copy"'+dis+'>📋 Copiar todo</button><button class="alt" data-a="dl"'+dis+'>⬇ Archivo</button></div>'+
+    '<p class="tele tmsg"></p><div class="row"><button class="alt" data-a="clr"'+dis+'>Borrar datos</button><button class="alt" data-a="close">Cerrar</button></div></div>',
+    {close:()=>{rd();thide()},
+     wa:async()=>{const o=rd(),d=teleShare();
+        const ok=await copyTxt(d.full);
+        const url='https://wa.me/'+(o.wa||'')+'?text='+encodeURIComponent(d.sum.slice(0,3000));
+        msg((ok?'Datos completos copiados (pégalos en el chat si los quieres completos). ':'')+'Abriendo WhatsApp…');
+        try{const w=window.open(url,'_blank');if(!w)location.href=url}catch(e){location.href=url}},
+     mail:async()=>{const o=rd(),d=teleShare();
+        const ok=await copyTxt(d.full);
+        const body=d.sum.slice(0,1500)+(ok?'\n\n(Datos completos copiados: pégalos aquí debajo)\n':'');
+        const url='mailto:'+encodeURIComponent(o.mail||'')+'?subject='+encodeURIComponent('Datos de prueba Pulso Seis · '+(d.snap.profile||'jugador'))+'&body='+encodeURIComponent(body);
+        msg((ok?'Datos completos copiados: pégalos en el correo. ':'')+'Abriendo tu correo…');
+        location.href=url},
+     share:async()=>{const d=teleShare();
+        try{
+          const f=new File([d.full],d.nm+'.txt',{type:'text/plain'});
+          if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Datos de Pulso Seis',text:d.sum.slice(0,1200)});msg('Listo: elige a quién enviarlo.');return}
+          if(navigator.share){await navigator.share({title:'Datos de Pulso Seis',text:d.full});msg('Listo: elige a quién enviarlo.');return}
+          msg('Este navegador no puede compartir. Usa WhatsApp, correo o Copiar todo.')
+        }catch(e){if(e&&e.name==='AbortError')return;msg('No se pudo compartir ('+(e&&e.name||'error')+'). Usa WhatsApp, correo o Copiar todo.')}},
+     dl:()=>{try{saveFile(teleShare());msg('Archivo generado (carpeta Descargas). Si no aparece, usa «Copiar todo».')}catch(e){msg('No se pudo descargar: usa «Copiar todo».')}},
+     copy:async()=>{const ok=await copyTxt(teleShare().full);msg(ok?'Copiado. Pégalo en un mensaje o correo.':'No se pudo copiar: usa WhatsApp o correo.')},
      clr:()=>{TL.clear();showTele()}});
 }
 /* opinión rápida sobre el nivel (desde Pausa) */
@@ -5367,7 +5428,7 @@ renderCards();
 
 
 requestAnimationFrame(frame);
-window.__pulso={get PRF(){return PRF},prAct,PF,showProfiles,curProf,renderProfBar,PX,pxFinish,togglePx,pxSize,PH_NMAIN,pv1,pv2,pf1,pf2,pg1,pg2,physPersp,physRope,ropeConstrain,persFix,physRoomName,PMASK,rgArenas,propHit,rgSlug,rgBombs,rgCoin,fxBoom,fxStep,drawFx,drawSlug,MENT,BOONS,MUTS,LORE,story,offerBoons,offerDoor,offerMut,useSpecial,meleeStart,rogueTick,boonMul,loreQuote,chooseUpgrade,speedFlowHud,drawStorm,toSelect,MK_SAMPLES,mkBuild,mkValid,mkEnc,mkDec,mkPlay,mkHub,mkEdit,mkBlank,mkPar,mkDiff,mkSt,QL,QL_BASE,mkAfterPlay,BIO,bioRoom,BIOP,stepReplay,startReplay,openAssist,eduEnsureTerm,openTerm,termAnswer,eduGateBlocked,retoQuestion,EDU,eduLevelStart,eduQuiz,eduUnlock,eduBookHtml,physFormula,metPressure,physUnlocked,physBs,physWin,PH_LEVELS,PGEMS,renderLab,openSelect,renderCards,MODES,BOSSES,hitBoss,mplatRect,rgTick,rgDown,rgSpawn,rgSpawnPos,lvAstro,ASTRO,WEAP,rungunWin,rgShop,showWeaponPick,pickW:w=>{G.startW=w;G.pickedW=true;hidePanel();G.state='play';startRun()},enterLevel,hurtE,mkE,genItem,applyItem,openChest,usePotion,newRoomR:()=>newRoom(),killBossT:()=>{if(G.boss)killBoss(G.boss)},save,loadMicro,LVget:()=>LV,startBossRoom,gainXp,newRoom,loadWorld,loadRoom,loadStage,snap:()=>({p:Object.assign({},G.p),t:G.t,rt:G.rt,orb:LV.orbs?LV.orbs.map(o=>o.t):null,ch:LV.chase?[LV.chase.x0,LV.chase.delay]:null,cry:LV.crystals?LV.crystals.map(c=>c.t):null,cr:LV.crumb?LV.crumb.map(c=>c.t0):null,rg:G.roomGems.slice(),gg:LV.gems?LV.gems.map(g=>g.got):null,ms:LV.foes?{o:LV.open,f:LV.foes.map(f=>f.dead),k:LV.keys.map(k=>k.got),c:LV.coins.map(c=>c.got),w:LV.sw.map(x=>x.on),s:LV.stars.map(x=>x.got)}:null}),restore:s=>{G.p=Object.assign({},s.p);G.t=s.t;G.rt=s.rt;if(s.orb&&LV.orbs)LV.orbs.forEach((o,i)=>{o.t=s.orb[i]});if(s.ch&&LV.chase){LV.chase.x0=s.ch[0];LV.chase.delay=s.ch[1]}if(s.cry&&LV.crystals)LV.crystals.forEach((c,i)=>{c.t=s.cry[i]});G.roomGems=s.rg.slice();if(s.ms){const m=s.ms;LV.open=m.o;LV.foes.forEach((f,i)=>{f.dead=m.f[i]});LV.keys.forEach((k,i)=>{k.got=m.k[i]});LV.coins.forEach((c,i)=>{c.got=m.c[i]});LV.sw.forEach((x,i)=>{x.on=m.w[i]});LV.stars.forEach((x,i)=>{x.got=m.s[i]})}if(s.gg)LV.gems.forEach((g,i)=>{g.got=s.gg[i]});if(s.cr)LV.crumb.forEach((c,i)=>{c.t0=s.cr[i]});G.state='play';G.parts=[];G.bullets=[]},startMode,update:()=>{if(G&&G.state==='play')update()},get G(){return G},keys,pressed,draw};
+window.__pulso={MUS,get PRF(){return PRF},prAct,PF,showProfiles,curProf,renderProfBar,PX,pxFinish,togglePx,pxSize,PH_NMAIN,pv1,pv2,pf1,pf2,pg1,pg2,physPersp,physRope,ropeConstrain,persFix,physRoomName,PMASK,rgArenas,propHit,rgSlug,rgBombs,rgCoin,fxBoom,fxStep,drawFx,drawSlug,MENT,BOONS,MUTS,LORE,story,offerBoons,offerDoor,offerMut,useSpecial,meleeStart,rogueTick,boonMul,loreQuote,chooseUpgrade,speedFlowHud,drawStorm,toSelect,MK_SAMPLES,mkBuild,mkValid,mkEnc,mkDec,mkPlay,mkHub,mkEdit,mkBlank,mkPar,mkDiff,mkSt,QL,QL_BASE,mkAfterPlay,BIO,bioRoom,BIOP,stepReplay,startReplay,openAssist,eduEnsureTerm,openTerm,termAnswer,eduGateBlocked,retoQuestion,EDU,eduLevelStart,eduQuiz,eduUnlock,eduBookHtml,physFormula,metPressure,physUnlocked,physBs,physWin,PH_LEVELS,PGEMS,renderLab,openSelect,renderCards,MODES,BOSSES,hitBoss,mplatRect,rgTick,rgDown,rgSpawn,rgSpawnPos,lvAstro,ASTRO,WEAP,rungunWin,rgShop,showWeaponPick,pickW:w=>{G.startW=w;G.pickedW=true;hidePanel();G.state='play';startRun()},enterLevel,hurtE,mkE,genItem,applyItem,openChest,usePotion,newRoomR:()=>newRoom(),killBossT:()=>{if(G.boss)killBoss(G.boss)},save,loadMicro,LVget:()=>LV,startBossRoom,gainXp,newRoom,loadWorld,loadRoom,loadStage,snap:()=>({p:Object.assign({},G.p),t:G.t,rt:G.rt,orb:LV.orbs?LV.orbs.map(o=>o.t):null,ch:LV.chase?[LV.chase.x0,LV.chase.delay]:null,cry:LV.crystals?LV.crystals.map(c=>c.t):null,cr:LV.crumb?LV.crumb.map(c=>c.t0):null,rg:G.roomGems.slice(),gg:LV.gems?LV.gems.map(g=>g.got):null,ms:LV.foes?{o:LV.open,f:LV.foes.map(f=>f.dead),k:LV.keys.map(k=>k.got),c:LV.coins.map(c=>c.got),w:LV.sw.map(x=>x.on),s:LV.stars.map(x=>x.got)}:null}),restore:s=>{G.p=Object.assign({},s.p);G.t=s.t;G.rt=s.rt;if(s.orb&&LV.orbs)LV.orbs.forEach((o,i)=>{o.t=s.orb[i]});if(s.ch&&LV.chase){LV.chase.x0=s.ch[0];LV.chase.delay=s.ch[1]}if(s.cry&&LV.crystals)LV.crystals.forEach((c,i)=>{c.t=s.cry[i]});G.roomGems=s.rg.slice();if(s.ms){const m=s.ms;LV.open=m.o;LV.foes.forEach((f,i)=>{f.dead=m.f[i]});LV.keys.forEach((k,i)=>{k.got=m.k[i]});LV.coins.forEach((c,i)=>{c.got=m.c[i]});LV.sw.forEach((x,i)=>{x.on=m.w[i]});LV.stars.forEach((x,i)=>{x.got=m.s[i]})}if(s.gg)LV.gems.forEach((g,i)=>{g.got=s.gg[i]});if(s.cr)LV.crumb.forEach((c,i)=>{c.t0=s.cr[i]});G.state='play';G.parts=[];G.bullets=[]},startMode,update:()=>{if(G&&G.state==='play')update()},get G(){return G},keys,pressed,draw};
 Object.assign(window.__pulso,{campList,campGo,campProg,campHasNext,showCtrls,TL,showTele,showFeedback,die,complete,toHub,CTRL,startMode,MODES,modeOf});Object.defineProperties(window.__pulso,{MV:{get:()=>MV,set:v=>{MV=v}},G:{get:()=>G},save:{get:()=>save}});
 })();
 </script>
